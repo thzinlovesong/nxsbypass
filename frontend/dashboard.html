@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <title>Dashboard | Nxs Bypass</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dash-page">
+<div class="dash">
+
+    <header class="dash-head">
+        <div class="brand">
+            <img class="logo-img" src="logo.png" alt="Nxs Bypass" width="46" height="46">
+            <div class="brand-text">
+                <h1 class="brand-title">Nxs Bypass</h1>
+                <span class="brand-sub">Key management</span>
+            </div>
+        </div>
+        <button class="btn-ghost" id="logoutBtn" type="button">Sair</button>
+    </header>
+
+    <!-- ===== Gerar key ===== -->
+    <section class="panel" aria-labelledby="genTitle">
+        <h2 class="panel-title" id="genTitle">Gerar key</h2>
+
+        <form id="keyForm" novalidate>
+            <div class="grid-2">
+                <div class="field">
+                    <input id="discordId" type="text" inputmode="numeric" placeholder="123456789012345678" autocomplete="off" maxlength="20" required>
+                    <label for="discordId">Discord ID</label>
+                    <span class="field-line" aria-hidden="true"></span>
+                </div>
+                <div class="field">
+                    <input id="note" type="text" placeholder="ex: cliente-joao (opcional)" autocomplete="off" maxlength="40">
+                    <label for="note">Observação</label>
+                    <span class="field-line" aria-hidden="true"></span>
+                </div>
+            </div>
+
+            <span class="sub-label">Plano</span>
+            <fieldset class="plans">
+                <legend class="sr-only" style="position:absolute;opacity:0">Plano</legend>
+                <label class="plan">
+                    <input type="radio" name="plan" value="basic" checked>
+                    <span class="plan-body">
+                        <span class="plan-name">Basic</span>
+                        <span class="plan-desc">Validação única na inicialização.</span>
+                        <span class="plan-file">→ nxs_basic_ID.cpp</span>
+                    </span>
+                </label>
+                <label class="plan">
+                    <input type="radio" name="plan" value="advanced">
+                    <span class="plan-body">
+                        <span class="plan-name">Advanced</span>
+                        <span class="plan-desc">Validação + heartbeat a cada 5 min, preso ao HWID.</span>
+                        <span class="plan-file">→ nxs_advanced_ID.cpp</span>
+                    </span>
+                </label>
+                <label class="plan">
+                    <input type="radio" name="plan" value="private">
+                    <span class="plan-body">
+                        <span class="plan-name">Private</span>
+                        <span class="plan-desc">Key ofuscada, anti-debug, heartbeat a cada 60 s.</span>
+                        <span class="plan-file">→ nxs_private_ID.cpp</span>
+                    </span>
+                </label>
+            </fieldset>
+
+            <span class="sub-label">Duração</span>
+            <div class="grid-duration">
+                <div class="field">
+                    <input id="amount" type="number" min="1" max="3650" step="1" value="30" inputmode="numeric">
+                    <label for="amount">Quantidade</label>
+                    <span class="field-line" aria-hidden="true"></span>
+                </div>
+                <div class="field">
+                    <select id="unit">
+                        <option value="days">Dias</option>
+                        <option value="weeks">Semanas</option>
+                        <option value="months">Meses</option>
+                        <option value="years">Anos</option>
+                        <option value="lifetime">Lifetime</option>
+                    </select>
+                    <label for="unit">Período</label>
+                    <span class="field-line" aria-hidden="true"></span>
+                </div>
+                <p class="expiry-preview" id="expiryPreview" aria-live="polite"></p>
+            </div>
+
+            <div class="form-foot">
+                <span class="expiry-preview" id="formMsg" role="status" aria-live="polite"></span>
+                <button type="submit" class="btn-primary" id="createBtn"><span class="btn-text">Gerar key</span></button>
+            </div>
+        </form>
+    </section>
+
+    <!-- ===== Key gerada ===== -->
+    <section class="issued" id="issued" aria-live="polite">
+        <h2 class="issued-title">Key criada — a key é o próprio Discord ID</h2>
+        <code class="issued-key" id="issuedKey"></code>
+        <p class="issued-meta" id="issuedMeta"></p>
+        <div class="issued-actions">
+            <button class="btn-ghost" type="button" id="copyBtn">Copiar key</button>
+            <button class="btn-ghost" type="button" id="downloadBtn">Baixar .cpp</button>
+        </div>
+    </section>
+
+    <!-- ===== Lista ===== -->
+    <section class="panel" aria-labelledby="listTitle">
+        <h2 class="panel-title" id="listTitle">Keys</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Key (Discord ID)</th><th>Plano</th><th>Expira</th><th>Usos</th><th>HWID</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody id="keyList"></tbody>
+            </table>
+        </div>
+        <p class="empty" id="emptyMsg" hidden>Nenhuma key criada ainda.</p>
+    </section>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script>
+const API_URL = (window.NXS_CONFIG && window.NXS_CONFIG.API_URL) || 'http://localhost:3000';
+
+const master = localStorage.getItem('masterKey') || sessionStorage.getItem('masterKey');
+if (!master) location.replace('index.html');
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const identifier = localStorage.getItem('identifier') || sessionStorage.getItem('identifier') || '';
+const authHeaders = (extra = {}) => ({ 'x-master-key': master, 'x-identifier': identifier, ...extra });
+
+function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ------------------------------------------------------------
+   Duration
+   ------------------------------------------------------------ */
+function computeExpiry(amount, unit) {
+    if (unit === 'lifetime') return null;
+    const d = new Date();
+    switch (unit) {
+        case 'days':   d.setDate(d.getDate() + amount); break;
+        case 'weeks':  d.setDate(d.getDate() + amount * 7); break;
+        case 'months': d.setMonth(d.getMonth() + amount); break;
+        case 'years':  d.setFullYear(d.getFullYear() + amount); break;
+    }
+    return d;
+}
+const fmtDate = (d) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+function currentDuration() {
+    const unit = $('unit').value;
+    const amount = parseInt($('amount').value, 10);
+    return { unit, amount: unit === 'lifetime' ? null : amount };
+}
+
+function refreshPreview() {
+    const { unit, amount } = currentDuration();
+    $('amount').disabled = unit === 'lifetime';
+    const p = $('expiryPreview');
+    if (unit === 'lifetime') { p.innerHTML = 'Expira: <strong>nunca (lifetime)</strong>'; return; }
+    if (!Number.isInteger(amount) || amount < 1) { p.textContent = 'Informe uma quantidade válida.'; return; }
+    p.innerHTML = 'Expira em: <strong>' + fmtDate(computeExpiry(amount, unit)) + '</strong>';
+}
+$('amount').addEventListener('input', refreshPreview);
+$('unit').addEventListener('change', refreshPreview);
+refreshPreview();
+
+/* ------------------------------------------------------------
+   C++ generation (one template per plan)
+   ------------------------------------------------------------ */
+function cppStr(s) {
+    return String(s).replace(/[\\"]/g, '\\$&').replace(/[^\x20-\x7E]/g, '?');
+}
+
+function randomBytes(n) {
+    const a = new Uint8Array(n);
+    crypto.getRandomValues(a);
+    return a;
+}
+const hex = (b) => '0x' + b.toString(16).padStart(2, '0');
+
+function buildCpp({ plan, key, discordId, expiresAt }) {
+    const file = `nxs_${plan}_${discordId}.cpp`;
+    const exp = expiresAt ? Math.floor(expiresAt.getTime() / 1000) : 0;
+    const heartbeat = plan === 'basic' ? 0 : plan === 'advanced' ? 300 : 60;
+
+    // ---- key storage: plain for basic/advanced, XOR-obfuscated for private ----
+    let keyBlock;
+    if (plan === 'private') {
+        const mask = randomBytes(8);
+        const enc = Array.from(key).map((ch, i) => hex(ch.charCodeAt(0) ^ mask[i % mask.length]));
+        keyBlock = String.raw`// Key is stored XOR-obfuscated (never as a plain string in the binary)
+static const unsigned char K_MASK[] = { ${Array.from(mask).map(hex).join(', ')} };
+static const unsigned char K_ENC[]  = { ${enc.join(', ')} };
+
+static std::string license_key() {
+    std::string k;
+    for (size_t i = 0; i < sizeof(K_ENC); ++i)
+        k.push_back(static_cast<char>(K_ENC[i] ^ K_MASK[i % sizeof(K_MASK)]));
+    return k;
+}`;
+    } else {
+        keyBlock = String.raw`static const std::string LICENSE_KEY = "${cppStr(key)}";
+static std::string license_key() { return LICENSE_KEY; }`;
+    }
+
+    const head = String.raw`// ============================================================
+// Nxs Bypass | ${plan.toUpperCase()} client
+// Discord ID : ${discordId}
+// Expires    : ${expiresAt ? expiresAt.toISOString() : 'LIFETIME'}
+// Build (Linux)  : g++ -std=c++17 ${file} -lcurl -pthread -o nxs_app
+// Build (Windows): link against libcurl (e.g. vcpkg install curl)
+// ============================================================
+#include <curl/curl.h>
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <thread>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+static const char* API_URL            = "${cppStr(API_URL)}";
+static const char* PLAN               = "${plan}";
+static const char* DISCORD_ID         = "${discordId}";
+static const long long EXPIRES_AT     = ${exp}LL;   // unix time, 0 = lifetime
+static const int HEARTBEAT_SECONDS    = ${heartbeat};
+
+${keyBlock}
+
+static size_t write_cb(char* p, size_t s, size_t n, void* u) {
+    static_cast<std::string*>(u)->append(p, s * n);
+    return s * n;
+}
+
+static std::string q(const std::string& s) {
+    return std::string(1, '"') + s + std::string(1, '"');
+}
+
+static std::string get_hwid() {
+#ifdef _WIN32
+    DWORD serial = 0;
+    GetVolumeInformationA(nullptr, nullptr, 0, &serial, nullptr, nullptr, nullptr, 0);
+    return std::to_string(serial);
+#else
+    std::ifstream f("/etc/machine-id");
+    std::string id;
+    std::getline(f, id);
+    return id;
+#endif
+}
+
+static bool expired_locally() {
+    return EXPIRES_AT != 0 && static_cast<long long>(std::time(nullptr)) >= EXPIRES_AT;
+}
+
+// POST /api/validate  ->  { "valid": true }
+static bool validate(const std::string& key) {
+    CURL* c = curl_easy_init();
+    if (!c) return false;
+
+    std::string url = std::string(API_URL) + "/api/validate";
+    std::string payload = "{" + q("key") + ":" + q(key) + "," +
+                          q("hwid") + ":" + q(get_hwid()) + "," +
+                          q("discord_id") + ":" + q(DISCORD_ID) + "," +
+                          q("plan") + ":" + q(PLAN) + "}";
+    std::string resp;
+
+    struct curl_slist* h = curl_slist_append(nullptr, "Content-Type: application/json");
+    curl_easy_setopt(c, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(c, CURLOPT_HTTPHEADER, h);
+    curl_easy_setopt(c, CURLOPT_POSTFIELDS, payload.c_str());
+    curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, write_cb);
+    curl_easy_setopt(c, CURLOPT_WRITEDATA, &resp);
+    curl_easy_setopt(c, CURLOPT_TIMEOUT, 10L);
+
+    CURLcode rc = curl_easy_perform(c);
+    long code = 0;
+    curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &code);
+    curl_slist_free_all(h);
+    curl_easy_cleanup(c);
+
+    if (rc != CURLE_OK || code != 200) return false;
+    resp.erase(std::remove(resp.begin(), resp.end(), ' '), resp.end());
+    return resp.find(q("valid") + ":true") != std::string::npos;
+}
+
+// ---- Your application goes here ----
+static void run_app() {
+    std::cout << "[Nxs] Running..." << std::endl;
+    // TODO: your code
+}
+`;
+
+    const basic = String.raw`
+// BASIC: single validation at startup
+int main() {
+    curl_global_init(CURL_GLOBAL_DEFAULT);
+
+    if (expired_locally() || !validate(license_key())) {
+        std::cerr << "[Nxs] Invalid or expired license." << std::endl;
+        curl_global_cleanup();
+        return 1;
+    }
+    std::cout << "[Nxs] BASIC license OK" << std::endl;
+
+    run_app();
+    curl_global_cleanup();
+    return 0;
+}
+`;
+
+    const heartbeatFn = String.raw`
+static std::atomic<bool> g_running{true};
+
+static void heartbeat() {
+    while (g_running) {
+        for (int i = 0; i < HEARTBEAT_SECONDS && g_running; ++i)
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        if (!g_running) break;
+        if (expired_locally() || !validate(license_key())) {
+            std::cerr << "[Nxs] License lost." << std::endl;
+            std::exit(2);
+        }
+    }
+}
+`;
+
+    const advanced = heartbeatFn + String.raw`
+// ADVANCED: startup validation + periodic heartbeat (HWID-bound)
+int main() {
+    curl_global_init(CURL_GLOBAL_DEFAULT);
+
+    if (expired_locally() || !validate(license_key())) {
+        std::cerr << "[Nxs] Invalid or expired license." << std::endl;
+        curl_global_cleanup();
+        return 1;
+    }
+    std::cout << "[Nxs] ADVANCED license OK" << std::endl;
+
+    std::thread hb(heartbeat);
+    run_app();
+
+    g_running = false;
+    hb.join();
+    curl_global_cleanup();
+    return 0;
+}
+`;
+
+    const priv = String.raw`
+// PRIVATE: obfuscated key + anti-debug + fast heartbeat
+static bool debugger_present() {
+#ifdef _WIN32
+    return IsDebuggerPresent() != 0;
+#else
+    std::ifstream f("/proc/self/status");
+    std::string line;
+    while (std::getline(f, line))
+        if (line.rfind("TracerPid:", 0) == 0) return std::atoi(line.c_str() + 10) != 0;
+    return false;
+#endif
+}
+` + heartbeatFn + String.raw`
+int main() {
+    if (debugger_present()) return 3;
+
+    curl_global_init(CURL_GLOBAL_DEFAULT);
+
+    if (expired_locally() || !validate(license_key())) {
+        std::cerr << "[Nxs] Invalid or expired license." << std::endl;
+        curl_global_cleanup();
+        return 1;
+    }
+    std::cout << "[Nxs] PRIVATE license OK (build " << DISCORD_ID << ")" << std::endl;
+
+    std::thread hb(heartbeat);
+    run_app();
+
+    g_running = false;
+    hb.join();
+    curl_global_cleanup();
+    return 0;
+}
+`;
+
+    const body = plan === 'basic' ? basic : plan === 'advanced' ? advanced : priv;
+    return { file, text: head + body };
+}
+
+function downloadText(filename, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/x-c++src' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ------------------------------------------------------------
+   API
+   ------------------------------------------------------------ */
+async function loadKeys() {
+    try {
+        toast('Conectando à API (pode levar até 1 min se estava dormindo)...');
+        const res = await fetch(`${API_URL}/api/keys`, { headers: authHeaders() });
+        if (res.status === 401 || res.status === 403) return logout();
+        const keys = await res.json();
+        renderKeys(Array.isArray(keys) ? keys : []);
+    } catch (e) {
+        toast('Falha ao carregar keys');
+    }
+}
+
+function renderKeys(keys) {
+    $('emptyMsg').hidden = keys.length > 0;
+    $('keyList').innerHTML = keys.map((k) => `
+        <tr>
+            <td class="mono">${esc(k.discord_id || '—')}</td>
+            <td><span class="plan-tag">${esc(String(k.plan || '').toUpperCase())}</span></td>
+            <td>${k.expires_at ? esc(fmtDate(new Date(k.expires_at))) : 'LIFETIME'}</td>
+            <td>${Number(k.usage_count) || 0}</td>
+            <td>${k.hwid_bound ? 'PRESO' : 'LIVRE'}</td>
+            <td class="${k.active ? 'status-on' : 'status-off'}">${k.active ? '● ATIVA' : '○ REVOGADA'}</td>
+            <td>${k.active ? `${k.hwid_bound ? `<button class="btn-ghost sm" data-reset="${esc(k.id)}" type="button">Reset HWID</button> ` : ''}<button class="btn-ghost sm" data-revoke="${esc(k.id)}" type="button">Revogar</button>` : ''}</td>
+        </tr>`).join('');
+}
+
+$('keyList').addEventListener('click', async (e) => {
+    const revokeId = e.target.getAttribute('data-revoke');
+    const resetId = e.target.getAttribute('data-reset');
+    try {
+        if (revokeId) {
+            if (!confirm('Revogar esta key?')) return;
+            await fetch(`${API_URL}/api/keys/${encodeURIComponent(revokeId)}`, { method: 'DELETE', headers: authHeaders() });
+        } else if (resetId) {
+            if (!confirm('Liberar esta key para outro PC?')) return;
+            await fetch(`${API_URL}/api/keys/${encodeURIComponent(resetId)}/reset-hwid`, { method: 'PATCH', headers: authHeaders() });
+            toast('HWID liberado');
+        } else { return; }
+    } catch (err) { toast('Erro de conexão'); }
+    loadKeys();
+});
+
+let lastIssued = null;
+
+$('keyForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('formMsg');
+    msg.textContent = '';
+
+    const discordId = $('discordId').value.trim();
+    if (!/^\d{17,20}$/.test(discordId)) { msg.textContent = 'Discord ID inválido (17 a 20 números).'; $('discordId').focus(); return; }
+
+    const { unit, amount } = currentDuration();
+    if (unit !== 'lifetime' && (!Number.isInteger(amount) || amount < 1)) { msg.textContent = 'Quantidade inválida.'; $('amount').focus(); return; }
+
+    const plan = document.querySelector('input[name="plan"]:checked').value;
+    const expiresAt = computeExpiry(amount, unit);
+    const note = $('note').value.trim();
+
+    const btn = $('createBtn');
+    btn.disabled = true;
+    btn.querySelector('.btn-text').textContent = 'Gerando...';
+
+    try {
+        const res = await fetch(`${API_URL}/api/keys`, {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+                name: note || discordId,
+                plan,
+                discord_id: discordId,
+                duration: { amount, unit },                 // amount = null when lifetime
+                expires_at: expiresAt ? expiresAt.toISOString() : null
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.key) {
+            const ERR = {
+                already_exists: 'Esse Discord ID já tem uma key ativa. Revogue antes de criar outra.',
+                invalid_discord_id: 'Discord ID inválido.',
+                invalid_duration: 'Duração inválida.',
+                unauthorized: 'Sessão expirada. Entre novamente.'
+            };
+            msg.textContent = ERR[data.error] || data.error || 'Não foi possível criar a key.';
+            return;
+        }
+
+        lastIssued = { plan, key: data.key, discordId, expiresAt };
+        $('issuedKey').textContent = data.key;
+        $('issuedMeta').textContent =
+            `Plano ${plan.toUpperCase()} · Discord ${discordId} · ` +
+            (expiresAt ? `expira em ${fmtDate(expiresAt)}` : 'lifetime');
+        $('issued').classList.add('show');
+        $('issued').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        $('discordId').value = '';
+        $('note').value = '';
+        loadKeys();
+    } catch (err) {
+        msg.textContent = 'Erro de conexão.';
+    } finally {
+        btn.disabled = false;
+        btn.querySelector('.btn-text').textContent = 'Gerar key';
+    }
+});
+
+$('copyBtn').addEventListener('click', async () => {
+    if (!lastIssued) return;
+    try { await navigator.clipboard.writeText(lastIssued.key); toast('Key copiada'); }
+    catch { toast('Copie manualmente'); }
+});
+
+$('downloadBtn').addEventListener('click', () => {
+    if (!lastIssued) return;
+    const { file, text } = buildCpp(lastIssued);
+    downloadText(file, text);
+    toast('Arquivo ' + file + ' gerado');
+});
+
+function logout() {
+    ['masterKey', 'identifier'].forEach((k) => { localStorage.removeItem(k); sessionStorage.removeItem(k); });
+    location.replace('index.html');
+}
+$('logoutBtn').addEventListener('click', logout);
+
+loadKeys();
+</script>
+</body>
+</html>

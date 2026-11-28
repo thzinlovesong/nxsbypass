@@ -1,0 +1,21 @@
+# Render Blueprint (optional): New > Blueprint > pick this repo
+services:
+  - type: web
+    name: nxs-bypass-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: DATABASE_URL      # Neon connection string
+        sync: false
+      - key: MASTER_EMAIL
+        sync: false
+      - key: MASTER_KEY
+        sync: false
+      - key: ALLOWED_ORIGIN
+        value: "*"

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <meta name="color-scheme" content="dark">
+    <title>Nxs Bypass | Event Horizon</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <canvas id="blackhole-canvas" aria-hidden="true"></canvas>
+    <div class="scrim" aria-hidden="true"></div>
+
+    <main class="login-wrapper">
+        <section class="login-card" aria-labelledby="brandTitle">
+
+            <header class="brand">
+                <img class="logo-img" src="logo.png" alt="Nxs Bypass" width="46" height="46">
+                <div class="brand-text">
+                    <h1 class="brand-title" id="brandTitle">Nxs Bypass</h1>
+                    <span class="brand-sub">Event Horizon</span>
+                </div>
+            </header>
+
+            <div class="error-msg" id="errorMsg" role="alert" aria-live="assertive">Authentication failed. Check your Master Key.</div>
+
+            <form id="loginForm" novalidate>
+                <div class="field">
+                    <input type="text" id="email" name="identifier" placeholder="nxs@bypass.com"
+                           autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="email" required>
+                    <label for="email">Identifier</label>
+                    <span class="field-line" aria-hidden="true"></span>
+                </div>
+
+                <div class="field">
+                    <input type="password" id="masterKey" name="masterKey" placeholder="••••••••••••••••"
+                           autocomplete="current-password" required>
+                    <label for="masterKey">Master Key</label>
+                    <button type="button" class="reveal" id="toggleKey" aria-label="Show Master Key" aria-pressed="false">show</button>
+                    <span class="field-line" aria-hidden="true"></span>
+                </div>
+
+                <div class="options">
+                    <label class="checkbox-container">
+                        <input type="checkbox" id="remember">
+                        <span class="checkmark" aria-hidden="true"></span>
+                        <span>Remember device</span>
+                    </label>
+                    <a href="#" class="forgot-link">Recover key</a>
+                </div>
+
+                <button type="submit" class="btn-primary" id="submitBtn">
+                    <span class="btn-text">Initialize</span>
+                </button>
+            </form>
+
+            <footer class="card-foot">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span>Encrypted channel active</span>
+            </footer>
+        </section>
+    </main>
+
+    <aside class="hud" aria-hidden="true">
+        <span>GARGANTUA-CLASS SINGULARITY</span>
+        <span>INCLINATION 78° · SPIN 0.998</span>
+    </aside>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="blackhole.js"></script>
+
+    <script src="config.js"></script>
+<script>
+        const API_URL = (window.NXS_CONFIG && window.NXS_CONFIG.API_URL) || 'http://localhost:3000';
+
+        const form     = document.getElementById('loginForm');
+        const keyInput = document.getElementById('masterKey');
+        const toggle   = document.getElementById('toggleKey');
+        const btn      = document.getElementById('submitBtn');
+        const btnText  = btn.querySelector('.btn-text');
+        const errorMsg = document.getElementById('errorMsg');
+
+        toggle.addEventListener('click', () => {
+            const show = keyInput.type === 'password';
+            keyInput.type = show ? 'text' : 'password';
+            toggle.textContent = show ? 'hide' : 'show';
+            toggle.setAttribute('aria-pressed', String(show));
+            toggle.setAttribute('aria-label', show ? 'Hide Master Key' : 'Show Master Key');
+        });
+
+        function showError(message) {
+            errorMsg.textContent = message;
+            errorMsg.classList.remove('show');
+            void errorMsg.offsetWidth;
+            errorMsg.classList.add('show');
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const identifier = document.getElementById('email').value.trim();
+            const masterKey = keyInput.value.trim();
+            if (!identifier) { showError('Enter your Identifier to continue.'); document.getElementById('email').focus(); return; }
+            if (!masterKey) { showError('Enter your Master Key to continue.'); keyInput.focus(); return; }
+
+            btnText.textContent = 'Verifying...';
+            btn.disabled = true;
+            btn.setAttribute('aria-busy', 'true');
+            errorMsg.classList.remove('show');
+
+            try {
+                const response = await fetch(`${API_URL}/api/keys`, { headers: { 'x-master-key': masterKey, 'x-identifier': identifier } });
+                if (response.ok) {
+                    // keep only one copy of the key, in the right place
+                    ['masterKey', 'identifier'].forEach((k) => { localStorage.removeItem(k); sessionStorage.removeItem(k); });
+                    const remember = document.getElementById('remember').checked;
+                    const store = remember ? localStorage : sessionStorage;
+                    store.setItem('masterKey', masterKey);
+                    store.setItem('identifier', identifier);
+                    window.location.href = 'dashboard.html';
+                    return;
+                }
+                showError('Authentication failed. Check your Identifier and Master Key.');
+            } catch (err) {
+                showError('Connection error. Try again in a moment.');
+            } finally {
+                btnText.textContent = 'Initialize';
+                btn.disabled = false;
+                btn.removeAttribute('aria-busy');
+            }
+        });
+    </script>
+</body>
+</html>
