@@ -17,5 +17,14 @@ services:
         sync: false
       - key: MASTER_KEY
         sync: false
+      - key: APP_SECRET
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
       - key: ALLOWED_ORIGIN
         value: "*"
+      # Optional (hosted admin panel): uncomment and set your own values
+      # - key: ADMIN_PATH
+      #   value: admin
+      # - key: ADMIN_IP_ALLOWLIST
+      #   sync: false

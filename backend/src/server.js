@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -6,6 +7,7 @@ const config = require('./config');
 const db = require('./db');
 const keys = require('./models/keys');
 const keepalive = require('./keepalive');
+const ipAllowlist = require('./middleware/ipAllowlist');
 
 const app = express();
 app.set('trust proxy', 1);                       // Render sits behind a proxy (real client IP)
@@ -19,9 +21,24 @@ app.use(cors({
 }));
 
 app.get('/', (req, res) => res.json({ service: 'nxs-bypass-api', ok: true }));
-app.use('/health', require('./routes/health'));
-app.use('/api/keys', require('./routes/keys'));
-app.use('/api/validate', require('./routes/validate'));
+app.use('/health', require('./routes/health'));                                  // public: keep-alive pingers
+app.use('/api/validate', require('./routes/validate'));                          // public: the .hpp clients
+
+// Admin-only: optionally walled off further by ADMIN_IP_ALLOWLIST
+app.use('/api/auth', ipAllowlist, require('./routes/auth'));
+app.use('/api/keys', ipAllowlist, require('./routes/keys'));
+app.use('/api/app-config', ipAllowlist, require('./routes/appConfig'));
+app.use('/api/settings', ipAllowlist, require('./routes/settings'));   // bot panel / prices / Pix config
+
+// Hosted admin panel (optional): serves frontend/ at /<ADMIN_PATH>/ so you
+// don't have to open index.html from a local file. Off by discoverability
+// (random-ish path + noindex), not by secrecy alone — the real protection is
+// adminAuth (session cookie / headers), the lockout, and ADMIN_IP_ALLOWLIST.
+const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
+app.use(`/${config.adminPath}`, ipAllowlist, express.static(FRONTEND_DIR, {
+    setHeaders: (res) => res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+}));
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /${config.adminPath}\n`));
 
 app.use((req, res) => res.status(404).json({ error: 'not_found' }));
 app.use((err, req, res, next) => {

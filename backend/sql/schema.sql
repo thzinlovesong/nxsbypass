@@ -26,3 +26,21 @@ CREATE TABLE IF NOT EXISTS validation_logs (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_logs_created ON validation_logs (created_at);
+
+-- Discord bot panel/pricing/pix configuration (single row).
+CREATE TABLE IF NOT EXISTS bot_settings (
+    id                 SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    panel_title        VARCHAR(100) NOT NULL DEFAULT 'Nxs Bypass — Suporte',
+    panel_description  TEXT         NOT NULL DEFAULT 'Clique no botão abaixo para resetar o HWID de uma key.',
+    banner_url         TEXT,
+    embed_color        VARCHAR(7)   NOT NULL DEFAULT '#FFFFFF',
+    button_emoji       VARCHAR(32)  NOT NULL DEFAULT '🔁',
+    button_label       VARCHAR(80)  NOT NULL DEFAULT 'Resetar HWID',
+    staff_role_id      VARCHAR(32),
+    pix_key            TEXT,
+    pix_name           VARCHAR(25)  NOT NULL DEFAULT 'NXS BYPASS',
+    pix_city           VARCHAR(15)  NOT NULL DEFAULT 'SAO PAULO',
+    prices             JSONB        NOT NULL DEFAULT '{}'::jsonb,
+    updated_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+INSERT INTO bot_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
