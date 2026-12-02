@@ -15,7 +15,7 @@ const DEFAULTS = {
 };
 
 const PLANS = ['basic', 'advanced', 'private'];
-const PRICE_UNITS = ['day', 'week', 'month', 'year', 'lifetime'];
+const PRICE_UNITS = ['day', 'week', 'month', 'year', 'lifetime', 'reset'];   // "reset" = price to unlock HWID for that plan
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
 async function get() {

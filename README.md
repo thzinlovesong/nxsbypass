@@ -171,12 +171,16 @@ npm start
 | `/painelreset` | staff | posta o painel com o botão "Resetar HWID" no canal |
 | `/configurar painel` | staff | muda título, descrição, banner, cor, emoji e texto do botão do painel, e o cargo de staff |
 | `/configurar pix` | staff | define a chave Pix, nome e cidade usados no QR code |
-| `/configurar preco` | staff | define o preço de um plano/período |
+| `/configurar preco` | staff | define o preço de um plano/período, ou o preço do **reset de HWID** daquele plano (escolha "Reset de HWID" no período) |
 | `/precos` | todos | mostra a tabela de preços atual |
 | `/comprar` | todos | gera o pedido com QR code Pix para pagamento |
 | `/minhakey` | todos | mostra o status da própria key (ou de outro Discord ID) |
 
 "Staff" = quem tem permissão de Administrador no servidor, está listado em `OWNER_IDS` no `.env`, ou tem o cargo definido em `/configurar painel cargo_staff`.
+
+### Botão "Resetar HWID" do painel (`/painelreset`)
+- **Staff que clica:** reseta de graça, na hora, perguntando o Discord ID num formulário (igual sempre foi).
+- **Qualquer outra pessoa que clica:** o bot acha a key dela (pelo próprio Discord ID de quem clicou), olha o preço de reset configurado para o plano daquela key (`/configurar preco` → período "Reset de HWID"), e gera um carrinho com QR code Pix nesse valor. Depois que a pessoa paga e clica em "Já paguei", só quem é staff (ou dono) vê e pode clicar em "Confirmar pagamento" — só aí o HWID é liberado de verdade.
 
 ### Como funciona o pagamento por Pix
 `/comprar` gera o payload oficial do Pix ("BR Code") com a chave configurada e o valor do pedido, e transforma isso num QR code. **Não há confirmação automática**: não existe aqui uma conta em um gateway de pagamento (Mercado Pago, PagSeguro etc.) para avisar quando o Pix cai na conta. O fluxo é manual: o comprador clica em "Já paguei" (avisa a staff), a staff confere no extrato do banco e clica em "Confirmar pagamento" — só aí a key é criada e enviada por DM. Se um dia você quiser automatizar isso, o lugar certo é trocar essa confirmação manual por um webhook do seu gateway, que chamaria a mesma lógica que o botão "Confirmar pagamento" já chama.
